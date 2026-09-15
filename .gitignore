@@ -1,0 +1,25 @@
+# Datasets (never commit raw or processed data — NTU license forbids redistribution)
+data/raw/**
+data/processed/**
+!data/raw/**/.gitkeep
+!data/processed/**/.gitkeep
+
+# Experiment artifacts
+experiments/checkpoints/**
+experiments/logs/**
+!experiments/checkpoints/.gitkeep
+!experiments/logs/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+venv/
+.env
+*.egg-info/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
