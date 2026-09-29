@@ -23,3 +23,7 @@ venv/
 .DS_Store
 .vscode/
 .idea/
+eaction/
+
+# External reference code (third-party, not ours)
+external/
