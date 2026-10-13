@@ -1,7 +1,11 @@
-"""Fine-tune Kinetics-400 R(2+1)D-18 on the 15-class NTU RGB subset (Task 1 RGB baseline).
+"""Fine-tune Kinetics-400 R(2+1)D-18 on the 12-class NTU benchmark (Task 1 RGB baseline).
+
+Trains with the fixed centre crop (no actor box), on full clips or, with --cut, on clips
+shortened to a random observation ratio (for early recognition).
 
 Run from the project root:
-    python -m src.training.train_rgb --epochs 8
+    python -m src.training.train_rgb
+    python -m src.training.train_rgb --cut
 """
 import argparse
 import csv
@@ -19,14 +23,15 @@ from src.evaluation.evaluate import evaluate
 from src.models.rgb.dataset import NTURGBClips
 from src.models.rgb.model import build_r2plus1d_18
 from src.utils.device import get_device
-from src.utils.ntu import SUBSET_ACTIONS
+from src.utils.ntu import OBSERVATION_RATIOS, SUBSET_ACTIONS
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--frames-dir", default="data/processed/ntu60/rgb_frames")
-    ap.add_argument("--run-name", default="rgb_ntu15")
-    ap.add_argument("--epochs", type=int, default=8)
+    ap.add_argument("--frames-dir", default="data/processed/ntu60/rgb_frames_full")
+    ap.add_argument("--run-name", default=None, help="default: r2plus1d_ntu12, or r2plus1d_ntu12_cut with --cut")
+    ap.add_argument("--cut", action="store_true", help="cut every training clip to a random observation ratio")
+    ap.add_argument("--epochs", type=int, default=5)
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--lr", type=float, default=1e-4, help="pretrained backbone")
     ap.add_argument("--head-lr", type=float, default=1e-3, help="new final layer")
@@ -42,6 +47,7 @@ def main():
     ap.add_argument("--no-pretrained", action="store_true")
     ap.add_argument("--resume", action="store_true")
     args = ap.parse_args()
+    args.run_name = args.run_name or ("r2plus1d_ntu12_cut" if args.cut else "r2plus1d_ntu12")
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
@@ -52,7 +58,8 @@ def main():
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     log_dir.mkdir(parents=True, exist_ok=True)
 
-    train_ds = NTURGBClips(args.frames_dir, "train", num_frames=args.num_frames)
+    train_ds = NTURGBClips(args.frames_dir, "train", num_frames=args.num_frames,
+                           train_ratios=OBSERVATION_RATIOS if args.cut else None)
     test_ds = NTURGBClips(args.frames_dir, "test", num_frames=args.num_frames)
     kw = dict(num_workers=args.num_workers, persistent_workers=args.num_workers > 0)
     train_loader = DataLoader(train_ds, args.batch_size, shuffle=True, drop_last=True, **kw)

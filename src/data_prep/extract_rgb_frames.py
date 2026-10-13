@@ -1,13 +1,15 @@
-"""Cache fixed-length, actor-centred RGB clips from the raw NTU .avi files.
+"""Cache fixed-length RGB clips from the raw NTU .avi files of the 12-class benchmark.
 
-For every video: sample NUM_FRAMES frames uniformly over the whole clip, crop a square box
-around the actor, resize to SIZE x SIZE and save a uint8 (NUM_FRAMES, SIZE, SIZE, 3) .npy.
+For every clip in data/metadata/ntu12_clips.csv: sample NUM_FRAMES frames uniformly over the
+whole video, crop a square, resize to SIZE x SIZE and save a uint8 (NUM_FRAMES, SIZE, SIZE, 3) .npy.
 
-The crop box comes from the skeleton's 2D colour-space joints (one box per clip, the same for
-every frame). The raw 1920x1080 frames show the actor at ~8% of the frame width, so downscaling
-whole frames would leave the RGB model a tiny figure in an empty room. Skeletons are used ONLY
-to localise the actor; the RGB model never sees joint coordinates. Clips with no usable skeleton
-fall back to a centred full-height square.
+--crop full (default): the centred full-height square of the 1920x1080 frame, the same for every
+video. No person localisation of any kind, so the RGB model gets nothing from the skeletons and
+its accuracy can be compared with the pose model's.
+
+--crop actor: a square around the actor, taken from the skeleton's 2D colour-space joints (one
+box per clip). This is what the first RGB baseline used; it hands the RGB model the skeleton's
+knowledge of where the person is, so it is kept only as an ablation.
 
 Run from the project root:
     python -m src.data_prep.extract_rgb_frames
@@ -22,9 +24,10 @@ import cv2
 import numpy as np
 from tqdm import tqdm
 
-from src.utils.ntu import NAME_RE, parse_name
+from src.utils.ntu import load_clips, parse_name
 
 IMG_W, IMG_H = 1920, 1080
+FULL_BOX = ((IMG_W - IMG_H) // 2, 0, IMG_H)   # centred full-height square
 MARGIN = 1.3      # crop side = MARGIN * actor extent
 MIN_SIDE = 360    # don't zoom in further than this (px in the 1080p frame)
 
@@ -46,8 +49,8 @@ def skeleton_color_xy(path):
     return np.asarray(pts, dtype=np.float64)
 
 
-def crop_box(name, skel_dirs):
-    """(x0, y0, side, source) of the square crop in 1080p pixel coordinates."""
+def actor_box(name, skel_dirs):
+    """(x0, y0, side, source) of the square crop around the actor, in 1080p pixel coordinates."""
     for d in skel_dirs:
         p = Path(d) / (name + ".skeleton")
         if p.exists():
@@ -70,14 +73,13 @@ def crop_box(name, skel_dirs):
             bx = float(np.clip(cx - side / 2, 0, IMG_W - side))
             by = float(np.clip(cy - side / 2, 0, IMG_H - side))
             return int(bx), int(by), int(side), "skeleton"
-    return (IMG_W - IMG_H) // 2, 0, IMG_H, "fallback"
+    return FULL_BOX + ("fallback",)
 
 
 def process(job):
-    video, dst, skel_dirs, num_frames, size = job
-    name = video.name[:-len("_rgb.avi")]
+    video, name, dst, skel_dirs, num_frames, size = job
     out = Path(dst) / (name + ".npy")
-    x0, y0, side, source = crop_box(name, skel_dirs)
+    x0, y0, side, source = actor_box(name, skel_dirs) if skel_dirs else FULL_BOX + ("full",)
 
     cap = cv2.VideoCapture(str(video))
     n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -126,10 +128,10 @@ def init_worker():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="data/raw/ntu60/nturgbd_raw/rgb_subset")
-    ap.add_argument("--dst", default="data/processed/ntu60/rgb_frames")
-    ap.add_argument("--skel-dirs", nargs="+", default=[
-        "data/raw/ntu60/nturgbd_raw/nturgb+d_skeletons",
-        "data/raw/ntu60/nturgbd_raw/nturgb+d_skeletons120"])
+    ap.add_argument("--crop", choices=["full", "actor"], default="full")
+    ap.add_argument("--dst", default=None, help="default: data/processed/ntu60/rgb_frames_<crop>")
+    ap.add_argument("--skel-dir", default="data/raw/ntu60/nturgbd_raw/nturgb+d_skeletons",
+                    help="only read with --crop actor")
     ap.add_argument("--num-frames", type=int, default=32)
     ap.add_argument("--size", type=int, default=128)
     ap.add_argument("--workers", type=int, default=8)
@@ -137,28 +139,29 @@ def main():
     ap.add_argument("--index-name", default="index.csv")
     args = ap.parse_args()
 
-    # videos of setups S018+ are nested one folder deeper, hence rglob
-    videos = sorted(p for p in Path(args.src).rglob("*_rgb.avi")
-                    if not p.name.startswith("._") and NAME_RE.search(p.name))
+    dst = args.dst or "data/processed/ntu60/rgb_frames_%s" % args.crop
+    clips = load_clips()
     if args.limit:
-        videos = videos[::max(1, len(videos) // args.limit)][:args.limit]
-    Path(args.dst).mkdir(parents=True, exist_ok=True)
-    print("%d videos -> %s" % (len(videos), args.dst), flush=True)
+        clips = clips[::max(1, len(clips) // args.limit)][:args.limit]
+    Path(dst).mkdir(parents=True, exist_ok=True)
+    print("%d clips, %s crop -> %s" % (len(clips), args.crop, dst), flush=True)
 
-    jobs = [(v, args.dst, args.skel_dirs, args.num_frames, args.size) for v in videos]
+    skel_dirs = [args.skel_dir] if args.crop == "actor" else []
+    jobs = [(Path(args.src) / c["video"], c["name"], dst, skel_dirs, args.num_frames, args.size)
+            for c in clips]
     rows = []
     with mp.Pool(args.workers, initializer=init_worker) as pool:
         for row in tqdm(pool.imap_unordered(process, jobs, chunksize=8), total=len(jobs), mininterval=20):
             rows.append(row)
 
     rows.sort(key=lambda r: r["name"])
-    with open(Path(args.dst) / args.index_name, "w", newline="") as f:
+    with open(Path(dst) / args.index_name, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
     bad = [r for r in rows if r["status"] != "ok"]
     fb = sum(r["crop_source"] == "fallback" for r in rows)
-    print("done: %d ok, %d failed, %d used the fallback crop" % (len(rows) - len(bad), len(bad), fb))
+    print("done: %d ok, %d failed, %d actor crops fell back to the full crop" % (len(rows) - len(bad), len(bad), fb))
     for r in bad[:10]:
         print("  FAILED", r["name"], r["status"])
 

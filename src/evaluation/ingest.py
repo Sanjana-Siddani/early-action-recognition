@@ -7,21 +7,19 @@ they are (so this never overwrites results the shared evaluate() produced); pass
 force re-ingestion of every run.
 """
 import csv
-import json
 import re
 from pathlib import Path
 
 import numpy as np
 
 from src.evaluation.results_table import DEFAULT_TABLE, log_result, read_table
-from src.utils.ntu import SUBSET_ACTIONS
+from src.utils.ntu import SUBSET_CLASS_IDS
 
 CTRGCN = Path("external/CTR-GCN")
 
 # N-UCLA labels 0..9 are actions a01-a06, a08, a09, a11, a12 (checked against the feeder's file list).
 NUCLA_CLASS_IDS = ["a01", "a02", "a03", "a04", "a05", "a06", "a08", "a09", "a11", "a12"]
 NTU60_CLASS_IDS = ["A%03d" % i for i in range(1, 61)]
-NTU15_CLASS_IDS = ["A%03d" % a for a in SUBSET_ACTIONS]
 
 
 def result_from_confusion(conf, ratio=1.0, top5=None, loss=None):
@@ -64,15 +62,6 @@ def from_ctrgcn_csv(csv_path, log_path=None):
     return result
 
 
-def from_rgb_json(json_path):
-    """`final_eval.json` written at the end of src/training/train_rgb.py."""
-    d = json.loads(Path(json_path).read_text())
-    result = result_from_confusion(d["confusion"], loss=d.get("loss"))
-    if abs(result["top1"] - d["acc"]) > 1e-9:
-        raise ValueError("%s: acc %.6f disagrees with its confusion matrix" % (json_path, d["acc"]))
-    return result
-
-
 RUNS = [
     dict(run_id="ucla_pose_ctrgcn_joint", class_ids=NUCLA_CLASS_IDS,
          meta=dict(dataset="N-UCLA", modality="pose", model="CTR-GCN (joint)",
@@ -84,13 +73,37 @@ RUNS = [
                    protocol="cross-subject, all 60 classes; published checkpoint, evaluation only"),
          load=lambda: from_ctrgcn_csv(CTRGCN / "work_dir/ntu60/xsub/eval_joint/epoch1_test_each_class_acc.csv",
                                       CTRGCN / "work_dir/ntu60/xsub/eval_joint.stdout.log")),
-    dict(run_id="ntu15_rgb_r2plus1d", class_ids=NTU15_CLASS_IDS,
-         meta=dict(dataset="NTU RGB+D 15-class subset", modality="rgb",
-                   model="R(2+1)D-18, Kinetics-400 pretrained",
-                   protocol="cross-subject; 12 NTU-60 + 3 NTU-120 classes; fine-tuned, final epoch"),
-         load=lambda: from_rgb_json("experiments/logs/rgb_ntu15/final_eval.json")),
 ]
 PENDING = ["N-UCLA RGB baseline (blocked on multiview_action_videos.tgz)"]
+
+# The 12-class benchmark (data/metadata/ntu12_clips.csv): same clips, same cross-subject split and
+# same 12 classes for every model. These are evaluated and logged by src/evaluation/eval_ntu12.py.
+_NTU12 = "NTU RGB+D 12-class subset"
+NTU12_RUNS = {
+    "pose": dict(run_id="ntu12_pose_ctrgcn_joint", class_ids=SUBSET_CLASS_IDS,
+                 meta=dict(dataset=_NTU12, modality="pose", model="CTR-GCN (joint), NTU-60 pretrained",
+                           protocol="cross-subject; published 60-class checkpoint, scores restricted "
+                                    "to the 12 classes; evaluation only")),
+    "r2plus1d": dict(run_id="ntu12_rgb_r2plus1d", class_ids=SUBSET_CLASS_IDS,
+                     meta=dict(dataset=_NTU12, modality="rgb", model="R(2+1)D-18, Kinetics-400 pretrained",
+                               protocol="cross-subject; fixed centre crop, no actor box; fine-tuned, final epoch")),
+    "vjepa2": dict(run_id="ntu12_rgb_vjepa2", class_ids=SUBSET_CLASS_IDS,
+                   meta=dict(dataset=_NTU12, modality="rgb", model="V-JEPA 2 ViT-L (frozen) + attentive probe",
+                             protocol="cross-subject; fixed centre crop, no actor box; probe trained, final epoch")),
+    # the same three models trained on cut clips: every training clip is shortened to a random ratio
+    "pose_cut": dict(run_id="ntu12_pose_ctrgcn_joint_cut", class_ids=SUBSET_CLASS_IDS,
+                     meta=dict(dataset=_NTU12, modality="pose", model="CTR-GCN (joint), NTU-60 pretrained",
+                               protocol="cross-subject; fine-tuned on the 12 classes with randomly cut clips, "
+                                        "final epoch")),
+    "r2plus1d_cut": dict(run_id="ntu12_rgb_r2plus1d_cut", class_ids=SUBSET_CLASS_IDS,
+                         meta=dict(dataset=_NTU12, modality="rgb", model="R(2+1)D-18, Kinetics-400 pretrained",
+                                   protocol="cross-subject; fixed centre crop, no actor box; fine-tuned with "
+                                            "randomly cut clips, final epoch")),
+    "vjepa2_cut": dict(run_id="ntu12_rgb_vjepa2_cut", class_ids=SUBSET_CLASS_IDS,
+                       meta=dict(dataset=_NTU12, modality="rgb", model="V-JEPA 2 ViT-L (frozen) + attentive probe",
+                                 protocol="cross-subject; fixed centre crop, no actor box; probe trained with "
+                                          "randomly cut clips, final epoch")),
+}
 
 
 def main(table=DEFAULT_TABLE, replace=False):

@@ -27,3 +27,6 @@ eaction/
 
 # External reference code (third-party, not ours)
 external/
+
+# Slide pictures contain NTU frames (licence forbids redistribution)
+results/figures/slides/

@@ -1,22 +1,30 @@
-"""Shared helpers for NTU RGB+D file names, the 15-class subset and the cross-subject split."""
+"""Shared helpers for NTU RGB+D file names, the 12-class subset and the cross-subject split."""
+import csv
+import math
+import random
 import re
+from pathlib import Path
 
 NAME_RE = re.compile(r"S(\d{3})C(\d{3})P(\d{3})R(\d{3})A(\d{3})")
 
-# The 15 classes present in data/raw/ntu60/nturgbd_raw/rgb_subset:
-# 12 NTU-60 classes plus 3 NTU-120 classes (A080, A097, A099).
-# (data/metadata/ntu60_subset_selection.csv is empty, so this list is the source of truth.)
-SUBSET_ACTIONS = [1, 2, 3, 4, 8, 9, 24, 27, 41, 42, 43, 44, 80, 97, 99]
+# The 12 NTU-60 classes that have RGB videos in data/raw/ntu60/nturgbd_raw/rgb_subset.
+# (That folder also holds three NTU-120 classes, A080/A097/A099; they are not used anywhere:
+# the pose model is an NTU-60 model, so only these 12 can be compared across modalities.)
+SUBSET_ACTIONS = [1, 2, 3, 4, 8, 9, 24, 27, 41, 42, 43, 44]
+SUBSET_CLASS_IDS = ["A%03d" % a for a in SUBSET_ACTIONS]
+SUBSET_NAMES = ["drink water", "eat meal", "brush teeth", "brush hair", "sit down", "stand up",
+                "kicking something", "jump up", "sneeze/cough", "staggering", "falling down", "headache"]
 
-# NTU-120 cross-subject train performers (from CTR-GCN data/ntu120/seq_transformation.py).
-# Its first 20 ids are exactly the NTU-60 cross-subject train ids, so for the NTU-60
-# classes this is the standard NTU-60 cross-subject split. Everyone else is test.
-CS_TRAIN_SUBJECTS = frozenset([
-    1, 2, 4, 5, 8, 9, 13, 14, 15, 16, 17, 18, 19, 25, 27, 28,
-    31, 34, 35, 38, 45, 46, 47, 49, 50, 52, 53, 54, 55, 56, 57,
-    58, 59, 70, 74, 78, 80, 81, 82, 83, 84, 85, 86, 89, 91, 92,
-    93, 94, 95, 97, 98, 100, 103,
-])
+# Standard NTU-60 cross-subject train performers. Everyone else is test.
+CS_TRAIN_SUBJECTS = frozenset([1, 2, 4, 5, 8, 9, 13, 14, 15, 16, 17, 18, 19, 25, 27, 28, 31, 34, 35, 38])
+
+# One row per clip of the 12-class benchmark: the clips that have BOTH an RGB video and a usable
+# skeleton, so the RGB and pose models are trained and tested on exactly the same clips.
+# Written by src/data_prep/build_ntu12_clips.py.
+CLIPS_CSV = Path("data/metadata/ntu12_clips.csv")
+
+# Task 2: the fractions of each clip that the model is allowed to see.
+OBSERVATION_RATIOS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
 
 
 def parse_name(name):
@@ -35,3 +43,22 @@ def cs_split(performer):
 
 def action_to_label(action):
     return SUBSET_ACTIONS.index(action)
+
+
+def load_clips(split=None, path=CLIPS_CSV):
+    """Rows of the benchmark clip list (dicts of strings), optionally only one split."""
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    return [r for r in rows if split is None or r["split"] == split]
+
+
+def observed_frames(total, ratio):
+    """How many of a clip's `total` frames are visible at `ratio`: the first ceil(ratio * total)."""
+    return max(1, min(total, math.ceil(ratio * total - 1e-9)))
+
+
+def pick_ratio(observation_ratio, train_ratios):
+    """The ratio for one sample: a random one of `train_ratios` if given (cut-clip training), else the fixed one."""
+    if train_ratios:
+        return train_ratios[random.randrange(len(train_ratios))]
+    return observation_ratio

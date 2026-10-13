@@ -1,4 +1,4 @@
-"""Run from the project root:  python -m unittest discover -s tests -t . -v"""
+"""Run from the project root:  python -m unittest tests.test_evaluation tests.test_partial_observation -v"""
 import csv
 import tempfile
 import unittest
@@ -67,6 +67,7 @@ class EvaluateTest(unittest.TestCase):
         self.assertEqual(r["names"], ["s%d" % i for i in range(6)])
         self.assertEqual(r["labels"], LABELS)
         self.assertEqual(r["preds"], [0, 1, 1, 1, 0, 2])
+        self.assertEqual(np.argmax(r["scores"], 1).tolist(), r["preds"])   # one row of logits per clip
 
     def test_observation_ratio_is_applied_and_restored(self):
         ds = Toy(LABELS, preds=LABELS, ratio_aware=True)
