@@ -1,0 +1,13 @@
+class_id,action,test_clips,mean acc 10-50%: CTR-GCN (pose),mean acc 10-50%: R(2+1)D-18 (RGB),mean acc 10-50%: V-JEPA 2 (RGB),pose minus R(2+1)D-18 (RGB) (95% CI),pose minus V-JEPA 2 (RGB) (95% CI),reaches 80%: CTR-GCN (pose),reaches 80%: R(2+1)D-18 (RGB),reaches 80%: V-JEPA 2 (RGB),verdict
+A043,falling down,275,61.7,41.7,55.6,"+20.0 [+16.3, +23.6]","+6.2 [+2.8, +9.5]",50%,60%,50%,pose earlier
+A027,jump up,276,63.1,52.3,61.8,"+10.8 [+7.8, +13.8]","+1.3 [-1.3, +3.8]",40%,50%,40%,no clear difference
+A042,staggering,276,63.2,47.0,62.0,"+16.2 [+12.7, +19.7]","+1.2 [-1.6, +4.1]",40%,60%,40%,no clear difference
+A002,eat meal,275,54.4,51.9,53.5,"+2.5 [-1.4, +6.7]","+0.9 [-2.9, +4.5]",never,never,never,no clear difference
+A044,headache,276,54.1,47.8,53.4,"+6.3 [+2.9, +9.7]","+0.7 [-3.1, +4.3]",60%,60%,never,no clear difference
+A009,stand up,273,94.3,95.5,96.1,"-1.2 [-3.8, +1.2]","-1.8 [-4.3, +0.6]",10%,10%,10%,no clear difference
+A003,brush teeth,273,60.7,56.4,64.8,"+4.2 [-0.3, +8.9]","-4.2 [-8.2, -0.1]",never,80%,never,no clear difference
+A008,sit down,273,65.4,68.3,72.4,"-2.9 [-6.4, +0.5]","-7.0 [-10.2, -3.7]",40%,40%,40%,no clear difference
+A024,kicking something,276,60.2,71.7,60.5,"-11.4 [-14.6, -8.3]","-0.3 [-3.7, +3.3]",50%,40%,50%,no clear difference
+A041,sneeze/cough,276,56.2,69.1,54.4,"-13.0 [-17.1, -8.7]","+1.7 [-1.7, +5.2]",60%,60%,60%,no clear difference
+A001,drink water,274,58.6,72.4,69.5,"-13.8 [-17.6, -9.9]","-10.9 [-14.7, -6.9]",60%,40%,40%,RGB earlier
+A004,brush hair,273,58.8,74.4,68.3,"-15.6 [-19.4, -11.7]","-9.5 [-13.4, -5.5]",40%,40%,30%,RGB earlier

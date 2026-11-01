@@ -1,0 +1,7 @@
+run_id,modality,model,10%,20%,30%,40%,50%,60%,70%,80%,90%,100%
+ntu12_pose_ctrgcn_joint,pose,"CTR-GCN (joint), NTU-60 pretrained",12.0,14.3,28.9,50.9,73.0,86.4,90.6,92.6,93.1,93.4
+ntu12_rgb_r2plus1d,rgb,"R(2+1)D-18, Kinetics-400 pretrained",12.7,16.1,24.5,38.5,55.4,77.2,85.9,90.9,93.0,93.5
+ntu12_rgb_vjepa2,rgb,V-JEPA 2 ViT-L (frozen) + attentive probe,11.5,15.7,26.6,45.5,63.2,78.2,85.8,90.4,91.4,91.7
+ntu12_pose_ctrgcn_joint_cut,pose,"CTR-GCN (joint), NTU-60 pretrained",31.5,50.2,68.3,78.3,84.4,88.3,90.2,91.2,91.2,90.7
+ntu12_rgb_r2plus1d_cut,rgb,"R(2+1)D-18, Kinetics-400 pretrained",35.4,50.5,66.5,76.1,83.2,89.6,91.5,92.8,93.1,93.0
+ntu12_rgb_vjepa2_cut,rgb,V-JEPA 2 ViT-L (frozen) + attentive probe,34.4,51.8,70.8,79.2,85.3,88.6,90.1,90.4,90.4,90.7
