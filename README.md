@@ -9,8 +9,8 @@ recognized from RGB and pose-based models under partial observation and viewpoin
 | 1. Baseline RGB and pose pipelines on full clips | Done |
 | 2. Early recognition from partial observations (10-100%) | Done |
 | 3. RGB vs. pose comparison | Done |
-| 4. Viewpoint robustness | Next |
-| 5. RGB-pose fusion | Not started |
+| 4. Viewpoint robustness (seen views and an unseen 45° view) | Done, see docs/task4_findings.md |
+| 5. RGB-pose fusion | Next |
 | Backup: confidence-based early decision | Not started |
 
 ## Structure
@@ -99,6 +99,14 @@ python -m src.training.train_vjepa_probe --cut-ratios 0.1 0.2 0.3 0.4 0.5 0.7 1.
 # evaluation at every ratio -> results/tables/baseline_results.csv
 python -m src.data_prep.extract_vjepa_features --splits test --ratios 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9
 python -m src.evaluation.eval_ntu12 --model pose --task2    # also: r2plus1d, vjepa2, pose_cut, r2plus1d_cut, vjepa2_cut
+
+# Task 4: unseen viewpoint (train on cameras 2+3, test on camera 1)
+python -m src.training.pretrain_pose_ntu60                  # CTR-GCN on NTU-60 without camera 1
+python -m src.training.train_pose --protocol cv
+python -m src.training.train_rgb --cut --protocol cv --eval-every 5
+python -m src.training.train_vjepa_probe --cut-ratios 0.1 0.2 0.3 0.4 0.5 0.7 1.0 --protocol cv
+python -m src.evaluation.eval_ntu12 --model pose_cv --task2 # also: r2plus1d_cv, vjepa2_cv
+python -m src.evaluation.task4_analysis
 
 python -m unittest tests.test_evaluation tests.test_partial_observation
 ```

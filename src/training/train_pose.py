@@ -1,8 +1,10 @@
 """Fine-tune the published NTU-60 CTR-GCN on the 12-class benchmark with randomly cut clips.
 
 Every training clip is shortened to a random observation ratio, so the model learns to
-recognise an action from its beginning. Run from the project root:
+recognise an action from its beginning. With --protocol cv (Task 4) it trains on cameras 2 and 3
+only, starting from the NTU-60 model pretrained without camera 1. Run from the project root:
     python -m src.training.train_pose
+    python -m src.training.train_pose --protocol cv
 """
 import argparse
 import json
@@ -16,14 +18,15 @@ from torch.utils.data import DataLoader
 
 from src.evaluation.evaluate import evaluate
 from src.models.pose.dataset import NTU12Pose
-from src.models.pose.model import build_ctrgcn_12way
+from src.models.pose.model import NTU60_CAMS23_WEIGHTS, NTU60_JOINT_WEIGHTS, build_ctrgcn_12way
 from src.utils.device import get_device
 from src.utils.ntu import OBSERVATION_RATIOS, SUBSET_ACTIONS
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--run-name", default="ctrgcn_ntu12_cut")
+    ap.add_argument("--protocol", choices=["cs", "cv"], default="cs")
+    ap.add_argument("--run-name", default=None, help="default: ctrgcn_ntu12_cut, or ctrgcn_ntu12_cut_cv")
     ap.add_argument("--epochs", type=int, default=15)
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--lr", type=float, default=0.01)
@@ -32,6 +35,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--limit-batches", type=int, default=0, help="smoke test: batches per epoch")
     args = ap.parse_args()
+    args.run_name = args.run_name or "ctrgcn_ntu12_cut" + ("_cv" if args.protocol == "cv" else "")
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
@@ -42,14 +46,16 @@ def main():
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     log_dir.mkdir(parents=True, exist_ok=True)
 
-    train_ds = NTU12Pose("train", random_rot=True, train_ratios=OBSERVATION_RATIOS)
-    test_ds = NTU12Pose("test")
+    train_ds = NTU12Pose("train", random_rot=True, train_ratios=OBSERVATION_RATIOS, protocol=args.protocol)
+    test_ds = NTU12Pose("test", protocol=args.protocol)
     kw = dict(num_workers=args.num_workers, persistent_workers=args.num_workers > 0)
     train_loader = DataLoader(train_ds, args.batch_size, shuffle=True, drop_last=True, **kw)
     test_loader = DataLoader(test_ds, args.batch_size, shuffle=False, **kw)
-    print("device %s | train %d clips | test %d clips" % (device, len(train_ds), len(test_ds)), flush=True)
+    print("device %s | protocol %s | train %d clips | test %d clips"
+          % (device, args.protocol, len(train_ds), len(test_ds)), flush=True)
 
-    model = build_ctrgcn_12way().to(device)
+    model = build_ctrgcn_12way(weights=NTU60_CAMS23_WEIGHTS if args.protocol == "cv" else NTU60_JOINT_WEIGHTS)
+    model = model.to(device)
     opt = torch.optim.SGD(model.parameters(), lr=args.lr, momentum=0.9, nesterov=True,
                           weight_decay=args.weight_decay)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)
@@ -85,7 +91,7 @@ def main():
 
     # headline number = the final epoch (no test-set checkpoint selection)
     with open(log_dir / "final_eval.json", "w") as f:
-        json.dump(dict(actions=SUBSET_ACTIONS, epochs=args.epochs, acc=res["top1"], **res), f)
+        json.dump(dict(actions=SUBSET_ACTIONS, protocol=args.protocol, epochs=args.epochs, acc=res["top1"], **res), f)
     print("FINAL full-clip test acc %.4f on %d clips" % (res["top1"], res["n"]), flush=True)
 
 

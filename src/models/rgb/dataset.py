@@ -22,7 +22,8 @@ class NTURGBClips(Dataset):
     randomly chosen one of those ratios (cut-clip training).
     """
 
-    def __init__(self, frames_dir, split, observation_ratio=1.0, num_frames=16, crop=112, train_ratios=None):
+    def __init__(self, frames_dir, split, observation_ratio=1.0, num_frames=16, crop=112, train_ratios=None,
+                 protocol="cs"):
         assert split in ("train", "test")
         self.dir = Path(frames_dir)
         self.split = split
@@ -30,7 +31,7 @@ class NTURGBClips(Dataset):
         self.train_ratios = train_ratios
         self.num_frames = num_frames
         self.crop = crop
-        self.items = [(r["name"], int(r["label"])) for r in load_clips(split)]
+        self.items = [(r["name"], int(r["label"])) for r in load_clips(split, protocol=protocol)]
 
     def __len__(self):
         return len(self.items)
@@ -70,13 +71,13 @@ class VJEPAFeatures(Dataset):
     item comes from a randomly chosen one of those folders (cut-clip training).
     """
 
-    def __init__(self, features_dir, split, observation_ratio=1.0, train_ratios=None):
+    def __init__(self, features_dir, split, observation_ratio=1.0, train_ratios=None, protocol="cs"):
         assert split in ("train", "test")
         self.dir = Path(features_dir)
         self.split = split
         self.observation_ratio = observation_ratio
         self.train_ratios = train_ratios
-        self.items = [(r["name"], int(r["label"])) for r in load_clips(split)]
+        self.items = [(r["name"], int(r["label"])) for r in load_clips(split, protocol=protocol)]
 
     def __len__(self):
         return len(self.items)

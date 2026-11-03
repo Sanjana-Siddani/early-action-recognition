@@ -6,6 +6,7 @@ shortened to a random observation ratio (for early recognition).
 Run from the project root:
     python -m src.training.train_rgb
     python -m src.training.train_rgb --cut
+    python -m src.training.train_rgb --cut --protocol cv     # Task 4: train on cameras 2 and 3 only
 """
 import argparse
 import csv
@@ -29,7 +30,9 @@ from src.utils.ntu import OBSERVATION_RATIOS, SUBSET_ACTIONS
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames-dir", default="data/processed/ntu60/rgb_frames_full")
-    ap.add_argument("--run-name", default=None, help="default: r2plus1d_ntu12, or r2plus1d_ntu12_cut with --cut")
+    ap.add_argument("--protocol", choices=["cs", "cv"], default="cs")
+    ap.add_argument("--run-name", default=None,
+                    help="default: r2plus1d_ntu12, r2plus1d_ntu12_cut with --cut, plus _cv with --protocol cv")
     ap.add_argument("--cut", action="store_true", help="cut every training clip to a random observation ratio")
     ap.add_argument("--epochs", type=int, default=5)
     ap.add_argument("--batch-size", type=int, default=8)
@@ -47,7 +50,8 @@ def main():
     ap.add_argument("--no-pretrained", action="store_true")
     ap.add_argument("--resume", action="store_true")
     args = ap.parse_args()
-    args.run_name = args.run_name or ("r2plus1d_ntu12_cut" if args.cut else "r2plus1d_ntu12")
+    args.run_name = args.run_name or (("r2plus1d_ntu12_cut" if args.cut else "r2plus1d_ntu12")
+                                      + ("_cv" if args.protocol == "cv" else ""))
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
@@ -59,13 +63,13 @@ def main():
     log_dir.mkdir(parents=True, exist_ok=True)
 
     train_ds = NTURGBClips(args.frames_dir, "train", num_frames=args.num_frames,
-                           train_ratios=OBSERVATION_RATIOS if args.cut else None)
-    test_ds = NTURGBClips(args.frames_dir, "test", num_frames=args.num_frames)
+                           train_ratios=OBSERVATION_RATIOS if args.cut else None, protocol=args.protocol)
+    test_ds = NTURGBClips(args.frames_dir, "test", num_frames=args.num_frames, protocol=args.protocol)
     kw = dict(num_workers=args.num_workers, persistent_workers=args.num_workers > 0)
     train_loader = DataLoader(train_ds, args.batch_size, shuffle=True, drop_last=True, **kw)
     test_loader = DataLoader(test_ds, args.batch_size * 2, shuffle=False, **kw)
-    print("device %s | train %d clips | test %d clips | %d classes"
-          % (device, len(train_ds), len(test_ds), num_classes), flush=True)
+    print("device %s | protocol %s | train %d clips | test %d clips | %d classes"
+          % (device, args.protocol, len(train_ds), len(test_ds), num_classes), flush=True)
 
     model = build_r2plus1d_18(num_classes, pretrained=not args.no_pretrained).to(device)
     frozen = [model.stem, model.layer1] if args.freeze_early else []
@@ -132,7 +136,7 @@ def main():
 
     # headline number = the final epoch (no test-set checkpoint selection)
     with open(log_dir / "final_eval.json", "w") as f:
-        json.dump(dict(actions=SUBSET_ACTIONS, epochs=args.epochs, acc=res["top1"], **res), f)
+        json.dump(dict(actions=SUBSET_ACTIONS, protocol=args.protocol, epochs=args.epochs, acc=res["top1"], **res), f)
     print("FINAL test acc %.4f on %d clips" % (res["top1"], res["n"]), flush=True)
     print("per-class acc:", " ".join("A%03d=%.2f" % (a, p) for a, p in zip(SUBSET_ACTIONS, res["per_class_acc"])))
 

@@ -1,4 +1,4 @@
-"""Shared helpers for NTU RGB+D file names, the 12-class subset and the cross-subject split."""
+"""Shared helpers for NTU RGB+D file names, the 12-class subset, the splits and the camera views."""
 import csv
 import math
 import random
@@ -17,6 +17,27 @@ SUBSET_NAMES = ["drink water", "eat meal", "brush teeth", "brush hair", "sit dow
 
 # Standard NTU-60 cross-subject train performers. Everyone else is test.
 CS_TRAIN_SUBJECTS = frozenset([1, 2, 4, 5, 8, 9, 13, 14, 15, 16, 17, 18, 19, 25, 27, 28, 31, 34, 35, 38])
+
+# Task 4: the unseen-viewpoint protocol ("cv"). Each clip keeps its cross-subject side, and on top
+# of that training uses only cameras 2 and 3 and testing only camera 1. The test set is therefore
+# the camera-1 part of the cross-subject test set: same unseen performers, but a view that was
+# never trained on. (Unlike the standard NTU cross-view split, which trains and tests on the same
+# 40 performers.)
+PROTOCOLS = ("cs", "cv")
+CV_TRAIN_CAMERAS, CV_TEST_CAMERAS = frozenset([2, 3]), frozenset([1])
+
+# The angle a camera sees the performer from depends on the camera AND the replication: the
+# performer faces camera 3 in replication 1 and camera 2 in replication 2, and camera 1 always
+# sees them at 45 degrees. Checked on the skeletons: the shoulder line is at about 0, +-33 and
+# +-51 degrees to the image plane for front, 45 and side (Kinect flattens the side view).
+VIEWS = ("front", "45", "side")
+
+
+def view_of(camera, replication):
+    if camera == 1:
+        return "45"
+    return "front" if (camera, replication) in ((3, 1), (2, 2)) else "side"
+
 
 # One row per clip of the 12-class benchmark: the clips that have BOTH an RGB video and a usable
 # skeleton, so the RGB and pose models are trained and tested on exactly the same clips.
@@ -45,11 +66,21 @@ def action_to_label(action):
     return SUBSET_ACTIONS.index(action)
 
 
-def load_clips(split=None, path=CLIPS_CSV):
-    """Rows of the benchmark clip list (dicts of strings), optionally only one split."""
+def in_split(row, split, protocol="cs"):
+    """Whether a clip-list row belongs to `split` ("train" / "test") under `protocol`."""
+    if row["split"] != split:
+        return False
+    if protocol == "cv":
+        return int(row["camera"]) in (CV_TRAIN_CAMERAS if split == "train" else CV_TEST_CAMERAS)
+    assert protocol == "cs", protocol
+    return True
+
+
+def load_clips(split=None, path=CLIPS_CSV, protocol="cs"):
+    """Rows of the benchmark clip list (dicts of strings), optionally only one split of `protocol`."""
     with open(path, newline="") as f:
         rows = list(csv.DictReader(f))
-    return [r for r in rows if split is None or r["split"] == split]
+    return [r for r in rows if split is None or in_split(r, split, protocol)]
 
 
 def observed_frames(total, ratio):

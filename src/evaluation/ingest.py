@@ -103,6 +103,23 @@ NTU12_RUNS = {
                        meta=dict(dataset=_NTU12, modality="rgb", model="V-JEPA 2 ViT-L (frozen) + attentive probe",
                                  protocol="cross-subject; fixed centre crop, no actor box; probe trained with "
                                           "randomly cut clips, final epoch")),
+    # Task 4: the cut-clip models retrained without camera 1 and tested on camera 1 (the 45-degree
+    # view) of the cross-subject test performers; see the "cv" protocol in src/utils/ntu.py
+    "pose_cv": dict(run_id="ntu12_pose_ctrgcn_joint_cut_cv", class_ids=SUBSET_CLASS_IDS,
+                    meta=dict(dataset=_NTU12, modality="pose",
+                              model="CTR-GCN (joint), NTU-60 pretrained without camera 1",
+                              protocol="unseen view: cross-subject train performers on cameras 2+3, test "
+                                       "performers on camera 1; fine-tuned with randomly cut clips, final epoch")),
+    "r2plus1d_cv": dict(run_id="ntu12_rgb_r2plus1d_cut_cv", class_ids=SUBSET_CLASS_IDS,
+                        meta=dict(dataset=_NTU12, modality="rgb", model="R(2+1)D-18, Kinetics-400 pretrained",
+                                  protocol="unseen view: cross-subject train performers on cameras 2+3, test "
+                                           "performers on camera 1; fixed centre crop; fine-tuned with randomly "
+                                           "cut clips, final epoch")),
+    "vjepa2_cv": dict(run_id="ntu12_rgb_vjepa2_cut_cv", class_ids=SUBSET_CLASS_IDS,
+                      meta=dict(dataset=_NTU12, modality="rgb", model="V-JEPA 2 ViT-L (frozen) + attentive probe",
+                                protocol="unseen view: cross-subject train performers on cameras 2+3, test "
+                                         "performers on camera 1; fixed centre crop; probe trained with randomly "
+                                         "cut clips, final epoch")),
 }
 
 

@@ -4,10 +4,12 @@
     python -m src.evaluation.eval_ntu12 --model r2plus1d --task2     # Task 2: ratios 0.1 ... 1.0
     python -m src.evaluation.eval_ntu12 --model vjepa2 --ratios 0.2 0.5
     python -m src.evaluation.eval_ntu12 --model pose_cut --task2     # the cut-clip-trained models
+    python -m src.evaluation.eval_ntu12 --model pose_cv --task2      # Task 4: trained without camera 1
 
 At ratio r a model sees only the first ceil(r * T) frames of a T-frame clip. One model is
 evaluated at every ratio; nothing is retrained per ratio. `pose`, `r2plus1d` and `vjepa2` were
-trained on full clips, the `_cut` versions on clips shortened to a random ratio. Every (model, ratio) replaces its own rows
+trained on full clips, the `_cut` versions on clips shortened to a random ratio, and the `_cv`
+versions like `_cut` but without camera 1, and tested on camera 1 only. Every (model, ratio) replaces its own rows
 in results/tables/baseline_results.csv, and the per-clip scores go to
 experiments/logs/<run_id>/scores_r<ratio>.npz for later analysis and fusion.
 """
@@ -26,12 +28,15 @@ from src.utils.ntu import OBSERVATION_RATIOS, SUBSET_ACTIONS
 
 # where each trained model's checkpoint lives under experiments/checkpoints/
 CHECKPOINT_DIRS = {"r2plus1d": "r2plus1d_ntu12", "vjepa2": "vjepa2_ntu12", "pose_cut": "ctrgcn_ntu12_cut",
-                   "r2plus1d_cut": "r2plus1d_ntu12_cut", "vjepa2_cut": "vjepa2_ntu12_cut"}
+                   "r2plus1d_cut": "r2plus1d_ntu12_cut", "vjepa2_cut": "vjepa2_ntu12_cut",
+                   "pose_cv": "ctrgcn_ntu12_cut_cv", "r2plus1d_cv": "r2plus1d_ntu12_cut_cv",
+                   "vjepa2_cv": "vjepa2_ntu12_cut_cv"}
 
 
 def build(model_name, args):
     """(model, test dataset) for one of the benchmark's models."""
     ckpt = args.checkpoint or "experiments/checkpoints/%s/last.pt" % CHECKPOINT_DIRS.get(model_name)
+    protocol = "cv" if model_name.endswith("_cv") else "cs"
     if model_name.startswith("pose"):
         from src.models.pose.dataset import NTU12Pose
         from src.models.pose.model import build_ctrgcn_12way, build_ctrgcn_ntu12
@@ -48,10 +53,10 @@ def build(model_name, args):
         model = AttentiveProbe(len(SUBSET_ACTIONS))
     model.load_state_dict(torch.load(ckpt, map_location="cpu")["model"])
     if model_name.startswith("pose"):
-        return model, NTU12Pose("test")
+        return model, NTU12Pose("test", protocol=protocol)
     if model_name.startswith("r2plus1d"):
-        return model, NTURGBClips(args.frames_dir, "test")
-    return model, VJEPAFeatures(args.features_dir, "test")
+        return model, NTURGBClips(args.frames_dir, "test", protocol=protocol)
+    return model, VJEPAFeatures(args.features_dir, "test", protocol=protocol)
 
 
 def main():
