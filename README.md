@@ -10,8 +10,8 @@ recognized from RGB and pose-based models under partial observation and viewpoin
 | 2. Early recognition from partial observations (10-100%) | Done |
 | 3. RGB vs. pose comparison | Done |
 | 4. Viewpoint robustness (seen views and an unseen 45° view) | Done, see docs/task4_findings.md |
-| 5. RGB-pose fusion | Next |
-| Backup: confidence-based early decision | Not started |
+| 5. RGB-pose fusion | Done, see docs/task5_findings.md |
+| Backup: confidence-based early decision | Done, see docs/backup_early_decision.md |
 
 ## Structure
 - `data/raw/`, `data/processed/` — downloaded and preprocessed data (gitignored, see Data)
@@ -20,6 +20,7 @@ recognized from RGB and pose-based models under partial observation and viewpoin
 - `src/models/` — datasets and models for pose (CTR-GCN) and RGB (R(2+1)D, V-JEPA 2)
 - `src/training/` — training scripts
 - `src/evaluation/` — the shared evaluation harness and the results table
+- `src/fusion/` — Task 5 RGB-pose fusion; `src/decision/` — backup task, confidence-based early decision
 - `experiments/` — checkpoints and logs (gitignored)
 - `results/tables/baseline_results.csv` — accuracy of every model at every observation ratio
 - `tests/` — unit tests
