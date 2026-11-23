@@ -9,6 +9,7 @@ src/data_prep/extract_vjepa_features.py. Run from the project root:
 """
 import argparse
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -26,7 +27,8 @@ from src.utils.ntu import SUBSET_ACTIONS
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--features-dir", default="data/processed/ntu60/vjepa2_vitl")
-    ap.add_argument("--protocol", choices=["cs", "cv"], default="cs", help="cv: train on cameras 2 and 3 only")
+    ap.add_argument("--protocol", choices=["cs", "cv", "csval"], default="cs",
+                    help="cv: train on cameras 2 and 3 only; csval: validation performers held out")
     ap.add_argument("--run-name", default=None,
                     help="default: vjepa2_ntu12, vjepa2_ntu12_cut with --cut-ratios, plus _cv with --protocol cv")
     ap.add_argument("--cut-ratios", type=float, nargs="+", default=None)
@@ -38,7 +40,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     args.run_name = args.run_name or (("vjepa2_ntu12_cut" if args.cut_ratios else "vjepa2_ntu12")
-                                      + ("_cv" if args.protocol == "cv" else ""))
+                                      + ("" if args.protocol == "cs" else "_" + args.protocol))
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
@@ -65,8 +67,9 @@ def main():
     loss_fn = nn.CrossEntropyLoss()
 
     metrics_path = log_dir / "metrics.csv"
-    metrics_path.write_text("epoch,train_loss,train_acc,test_loss,test_acc\n")
+    metrics_path.write_text("epoch,train_loss,train_acc,test_loss,test_acc,seconds\n")
     for epoch in range(args.epochs):
+        t0 = time.time()
         model.train()
         tot_loss = correct = seen = 0
         for x, y, _ in train_loader:
@@ -81,10 +84,12 @@ def main():
             correct += (out.argmax(1) == y).sum().item()
             seen += len(y)
         res = evaluate(model, test_loader, device=device, num_classes=num_classes)
+        secs = time.time() - t0
         with open(metrics_path, "a") as f:
-            f.write("%d,%.4f,%.4f,%.4f,%.4f\n" % (epoch + 1, tot_loss / seen, correct / seen, res["loss"], res["top1"]))
-        print("epoch %d/%d | train loss %.3f acc %.3f | test loss %.3f acc %.4f"
-              % (epoch + 1, args.epochs, tot_loss / seen, correct / seen, res["loss"], res["top1"]), flush=True)
+            f.write("%d,%.4f,%.4f,%.4f,%.4f,%.1f\n" % (epoch + 1, tot_loss / seen, correct / seen, res["loss"],
+                                                      res["top1"], secs))
+        print("epoch %d/%d | train loss %.3f acc %.3f | test loss %.3f acc %.4f | %.1fs"
+              % (epoch + 1, args.epochs, tot_loss / seen, correct / seen, res["loss"], res["top1"], secs), flush=True)
         torch.save(dict(model=model.state_dict(), epoch=epoch + 1), ckpt_dir / "last.pt")
 
     # headline number = the final epoch (no test-set checkpoint selection)

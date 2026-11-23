@@ -18,14 +18,15 @@ from torch.utils.data import DataLoader
 
 from src.evaluation.evaluate import evaluate
 from src.models.pose.dataset import NTU12Pose
-from src.models.pose.model import NTU60_CAMS23_WEIGHTS, NTU60_JOINT_WEIGHTS, build_ctrgcn_12way
+from src.models.pose.model import NTU60_CAMS23_WEIGHTS, NTU60_JOINT_WEIGHTS, NTU60_NOVAL_WEIGHTS, build_ctrgcn_12way
 from src.utils.device import get_device
 from src.utils.ntu import OBSERVATION_RATIOS, SUBSET_ACTIONS
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--protocol", choices=["cs", "cv"], default="cs")
+    ap.add_argument("--protocol", choices=["cs", "cv", "csval"], default="cs",
+                    help="cv: Task 4 unseen view; csval: Task 5, validation performers held out")
     ap.add_argument("--run-name", default=None, help="default: ctrgcn_ntu12_cut, or ctrgcn_ntu12_cut_cv")
     ap.add_argument("--epochs", type=int, default=15)
     ap.add_argument("--batch-size", type=int, default=64)
@@ -35,7 +36,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--limit-batches", type=int, default=0, help="smoke test: batches per epoch")
     args = ap.parse_args()
-    args.run_name = args.run_name or "ctrgcn_ntu12_cut" + ("_cv" if args.protocol == "cv" else "")
+    args.run_name = args.run_name or "ctrgcn_ntu12_cut" + ("" if args.protocol == "cs" else "_" + args.protocol)
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
@@ -54,7 +55,8 @@ def main():
     print("device %s | protocol %s | train %d clips | test %d clips"
           % (device, args.protocol, len(train_ds), len(test_ds)), flush=True)
 
-    model = build_ctrgcn_12way(weights=NTU60_CAMS23_WEIGHTS if args.protocol == "cv" else NTU60_JOINT_WEIGHTS)
+    model = build_ctrgcn_12way(weights=dict(cs=NTU60_JOINT_WEIGHTS, cv=NTU60_CAMS23_WEIGHTS,
+                                            csval=NTU60_NOVAL_WEIGHTS)[args.protocol])
     model = model.to(device)
     opt = torch.optim.SGD(model.parameters(), lr=args.lr, momentum=0.9, nesterov=True,
                           weight_decay=args.weight_decay)

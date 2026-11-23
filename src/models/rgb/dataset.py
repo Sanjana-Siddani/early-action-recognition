@@ -24,7 +24,7 @@ class NTURGBClips(Dataset):
 
     def __init__(self, frames_dir, split, observation_ratio=1.0, num_frames=16, crop=112, train_ratios=None,
                  protocol="cs"):
-        assert split in ("train", "test")
+        assert split in ("train", "val", "test")
         self.dir = Path(frames_dir)
         self.split = split
         self.observation_ratio = observation_ratio
@@ -72,7 +72,7 @@ class VJEPAFeatures(Dataset):
     """
 
     def __init__(self, features_dir, split, observation_ratio=1.0, train_ratios=None, protocol="cs"):
-        assert split in ("train", "test")
+        assert split in ("train", "val", "test")
         self.dir = Path(features_dir)
         self.split = split
         self.observation_ratio = observation_ratio

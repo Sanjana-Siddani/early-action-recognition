@@ -76,6 +76,7 @@ def main():
     ap.add_argument("--dst", default="data/processed/ntu60/vjepa2_vitl")
     ap.add_argument("--ratios", type=float, nargs="+", default=[1.0])
     ap.add_argument("--splits", nargs="+", default=["train", "test"])
+    ap.add_argument("--protocol", default="cs", help="csval: also allows --splits val (Task 5)")
     ap.add_argument("--num-frames", type=int, default=16)
     ap.add_argument("--pool", type=int, default=4, help="spatial token grid kept per time step")
     ap.add_argument("--batch-size", type=int, default=4)
@@ -92,7 +93,7 @@ def main():
     for ratio in args.ratios:
         out = Path(args.dst) / ("r%.2f" % ratio)
         out.mkdir(parents=True, exist_ok=True)
-        clips = [c for split in args.splits for c in load_clips(split)[:args.limit or None]]
+        clips = [c for split in args.splits for c in load_clips(split, protocol=args.protocol)[:args.limit or None]]
         todo = [c for c in clips if not (out / (c["name"] + ".npy")).exists()]
         print("ratio %.2f: %d clips, %d to encode -> %s" % (ratio, len(clips), len(todo), out), flush=True)
         loader = DataLoader(Videos(todo, args.src, ratio, args.num_frames), args.batch_size,

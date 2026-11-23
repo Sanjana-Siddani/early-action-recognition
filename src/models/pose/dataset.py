@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from torch.utils.data import Dataset
 
-from src.utils.ntu import CS_TRAIN_SUBJECTS, load_clips, observed_frames, parse_name, pick_ratio
+from src.utils.ntu import CS_TRAIN_SUBJECTS, file_split, load_clips, observed_frames, parse_name, pick_ratio
 
 CTRGCN = Path("external/CTR-GCN")
 
@@ -66,24 +66,25 @@ class NTU12Pose(Dataset):
                  train_ratios=None, protocol="cs",
                  npz_path=CTRGCN / "data/ntu/NTU60_CS.npz",
                  names_file=CTRGCN / "data/ntu/statistics/skes_available_name.txt"):
-        assert split in ("train", "test")
+        assert split in ("train", "val", "test")
         self.split = split
+        fsplit = file_split(split)          # "val" clips are rows of the training arrays
         self.observation_ratio = observation_ratio
         self.window = window
         self.p_interval = list(p_interval)
         self.random_rot = random_rot
         self.train_ratios = train_ratios
 
-        row_of = {name: i for i, name in enumerate(_split_names(split, names_file))}
+        row_of = {name: i for i, name in enumerate(_split_names(fsplit, names_file))}
         clips = load_clips(split, protocol=protocol)   # always within the CS split
         rows = np.array([row_of[c["name"]] for c in clips])
         order = np.argsort(rows)             # read the file front to back
-        x = _npz_member(npz_path, "x_" + split)
+        x = _npz_member(npz_path, "x_" + fsplit)
         self.data = np.stack([np.asarray(x[rows[i]]) for i in order])        # (N, 300, 150)
         self.items = [(clips[i]["name"], int(clips[i]["label"])) for i in order]
 
         # the file's own NTU-60 labels must agree with the clip list, or the row mapping is wrong
-        y = np.load(npz_path)["y_" + split].argmax(1)[rows[order]]
+        y = np.load(npz_path)["y_" + fsplit].argmax(1)[rows[order]]
         want = np.array([int(clips[i]["action"]) - 1 for i in order])
         if not np.array_equal(y, want):
             raise ValueError("%s rows do not line up with %s" % (npz_path, names_file))

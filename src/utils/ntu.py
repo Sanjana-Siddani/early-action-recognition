@@ -23,8 +23,13 @@ CS_TRAIN_SUBJECTS = frozenset([1, 2, 4, 5, 8, 9, 13, 14, 15, 16, 17, 18, 19, 25,
 # the camera-1 part of the cross-subject test set: same unseen performers, but a view that was
 # never trained on. (Unlike the standard NTU cross-view split, which trains and tests on the same
 # 40 performers.)
-PROTOCOLS = ("cs", "cv")
+PROTOCOLS = ("cs", "cv", "csval")
 CV_TRAIN_CAMERAS, CV_TEST_CAMERAS = frozenset([2, 3]), frozenset([1])
+
+# Task 5: the fusion protocol ("csval"). Cross-subject, but 4 of the 20 training performers are held
+# out as a validation set (1,573 clips, ~131 per action, all three cameras) that no model trains on,
+# so fusion weights can be fitted and chosen without touching the test set. Test is unchanged.
+VAL_SUBJECTS = frozenset([1, 18, 27, 28])
 
 # The angle a camera sees the performer from depends on the camera AND the replication: the
 # performer faces camera 3 in replication 1 and camera 2 in replication 2, and camera 1 always
@@ -66,8 +71,18 @@ def action_to_label(action):
     return SUBSET_ACTIONS.index(action)
 
 
+def file_split(split):
+    """The cross-subject half a split's clips come from ("val" clips are cross-subject training clips)."""
+    return "test" if split == "test" else "train"
+
+
 def in_split(row, split, protocol="cs"):
-    """Whether a clip-list row belongs to `split` ("train" / "test") under `protocol`."""
+    """Whether a clip-list row belongs to `split` ("train" / "test", and "val" under csval) under `protocol`."""
+    if protocol == "csval":
+        if split == "test":
+            return row["split"] == "test"
+        is_val = int(row["performer"]) in VAL_SUBJECTS
+        return row["split"] == "train" and is_val == (split == "val")
     if row["split"] != split:
         return False
     if protocol == "cv":

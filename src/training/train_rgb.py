@@ -30,7 +30,7 @@ from src.utils.ntu import OBSERVATION_RATIOS, SUBSET_ACTIONS
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames-dir", default="data/processed/ntu60/rgb_frames_full")
-    ap.add_argument("--protocol", choices=["cs", "cv"], default="cs")
+    ap.add_argument("--protocol", choices=["cs", "cv", "csval"], default="cs")
     ap.add_argument("--run-name", default=None,
                     help="default: r2plus1d_ntu12, r2plus1d_ntu12_cut with --cut, plus _cv with --protocol cv")
     ap.add_argument("--cut", action="store_true", help="cut every training clip to a random observation ratio")
@@ -51,7 +51,7 @@ def main():
     ap.add_argument("--resume", action="store_true")
     args = ap.parse_args()
     args.run_name = args.run_name or (("r2plus1d_ntu12_cut" if args.cut else "r2plus1d_ntu12")
-                                      + ("_cv" if args.protocol == "cv" else ""))
+                                      + ("" if args.protocol == "cs" else "_" + args.protocol))
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)

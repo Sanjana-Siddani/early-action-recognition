@@ -10,6 +10,8 @@ CTRGCN = Path("external/CTR-GCN")
 NTU60_JOINT_WEIGHTS = CTRGCN / "work_dir/ntu60/xsub/ctrgcn_pretrained/CTRGCN_joint_89.9/runs-60-37560.pt"
 # Task 4: the same model pretrained by src/training/pretrain_pose_ntu60.py without camera 1
 NTU60_CAMS23_WEIGHTS = Path("experiments/checkpoints/ctrgcn_ntu60_cams23/last.pt")
+# Task 5: pretrained without the validation performers (VAL_SUBJECTS), so they stay unseen
+NTU60_NOVAL_WEIGHTS = Path("experiments/checkpoints/ctrgcn_ntu60_noval/last.pt")
 
 
 class ClassSubset(nn.Module):

@@ -120,6 +120,21 @@ NTU12_RUNS = {
                                 protocol="unseen view: cross-subject train performers on cameras 2+3, test "
                                          "performers on camera 1; fixed centre crop; probe trained with randomly "
                                          "cut clips, final epoch")),
+    # Task 5: the cut-clip models retrained without the 4 validation performers (the "csval"
+    # protocol in src/utils/ntu.py), so fusion can be fitted on clips no model has trained on
+    "pose_csval": dict(run_id="ntu12_pose_ctrgcn_joint_cut_csval", class_ids=SUBSET_CLASS_IDS,
+                       meta=dict(dataset=_NTU12, modality="pose",
+                                 model="CTR-GCN (joint), NTU-60 pretrained without the validation performers",
+                                 protocol="cross-subject minus 4 validation performers; fine-tuned with randomly "
+                                          "cut clips, final epoch")),
+    "r2plus1d_csval": dict(run_id="ntu12_rgb_r2plus1d_cut_csval", class_ids=SUBSET_CLASS_IDS,
+                           meta=dict(dataset=_NTU12, modality="rgb", model="R(2+1)D-18, Kinetics-400 pretrained",
+                                     protocol="cross-subject minus 4 validation performers; fixed centre crop; "
+                                              "fine-tuned with randomly cut clips, final epoch")),
+    "vjepa2_csval": dict(run_id="ntu12_rgb_vjepa2_cut_csval", class_ids=SUBSET_CLASS_IDS,
+                         meta=dict(dataset=_NTU12, modality="rgb", model="V-JEPA 2 ViT-L (frozen) + attentive probe",
+                                   protocol="cross-subject minus 4 validation performers; fixed centre crop; probe "
+                                            "trained with randomly cut clips, final epoch")),
 }
 
 
